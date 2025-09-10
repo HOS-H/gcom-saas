@@ -1,0 +1,91 @@
+
+services:
+  # Base de données MySQL
+  mysql:
+    image: mysql:8.0
+    container_name: gcom-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD:
+      MYSQL_DATABASE: gcom_db
+      MYSQL_USER: root
+      MYSQL_PASSWORD: 
+    ports:
+      - "3307:3306"  # Évite les conflits avec MySQL local
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - gcom-network
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # Backend Node.js
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: gcom-backend
+    ports:
+      - "5001:5000"  # Évite les conflits de ports
+    environment:
+      - NODE_ENV=development
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=gcom_db
+      - DB_USER=root
+      - DB_PASSWORD=
+      - JWT_SECRET=your_development_jwt_secret_change_in_production
+      - JWT_EXPIRES_IN=7d
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    networks:
+      - gcom-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+  # Frontend React
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: gcom-frontend
+    ports:
+      - "31:30"  # Évite les conflits de ports
+    environment:
+       - VITE_API_URL=http://localhost:51/api
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - gcom-network
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:31"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+
+networks:
+  gcom-network:
+    driver: bridge # Le type de réseau par défaut pour la communication entre les conteneurs
+
+volumes:
+  mysql_data:
