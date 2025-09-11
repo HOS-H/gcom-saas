@@ -18,12 +18,12 @@ RUN npm install
 COPY . .
 
 # Créer un utilisateur non-root pour la sécurité
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nextjs -u 1001
+#RUN addgroup -g 1001 -S nodejs && \
+#    adduser -S nextjs -u 1001
 
 # Changer les permissions
-RUN chown -R nextjs:nodejs /app
-USER nextjs
+#RUN chown -R nextjs:nodejs /app
+#USER nextjs
 
 # Exposer le port
 EXPOSE 5000
